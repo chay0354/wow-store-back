@@ -48,7 +48,7 @@ if (!config.adminPassword || !config.jwtSecret) {
 // Logs only the kind and length of the secret key (never its value), to diagnose a wrong paste.
 {
   const k = (process.env.SUPABASE_SECRET_KEY || '').trim();
-  const kind = k.startsWith('sb_secret_') ? 'sb_secret' : k.startsWith('sb_publishable_') ? 'sb_publishable (wrong key)' : k.startsWith('eyJ') ? 'legacy JWT' : k ? 'unknown format' : 'missing';
+  const kind = /[•●*]/.test(k) ? 'masked dots (the hidden value was copied, not the key)' : k.startsWith('sb_secret_') ? 'sb_secret' : k.startsWith('sb_publishable_') ? 'sb_publishable (wrong key)' : k.startsWith('eyJ') ? 'legacy JWT' : k ? 'unknown format' : 'missing';
   console.log(JSON.stringify({ supabaseKey: kind, length: k.length, hasWhitespace: k !== (process.env.SUPABASE_SECRET_KEY || ''), url: process.env.SUPABASE_URL }));
 }
 
