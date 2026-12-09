@@ -1,5 +1,4 @@
 import 'dotenv/config';
-import jwt from 'jsonwebtoken';
 
 // The Vercel–Supabase link may provide the service key as SUPABASE_SERVICE_ROLE_KEY.
 // The Supabase server client reads SUPABASE_SECRET_KEY, so accept either name.
@@ -30,19 +29,6 @@ export const config = {
 
 if (!config.adminPassword || !config.jwtSecret) {
   console.warn('[config] ADMIN_PASSWORD or JWT_SECRET is missing. Copy .env.example to .env and set them.');
-}
-
-// If the value pasted as SUPABASE_SECRET_KEY is the project's legacy JWT Secret (not an sb_secret_ key
-// or a JWT), sign a service_role key with it, the same way Supabase creates its legacy service key.
-// SUPABASE_JWT_SECRET can also be set on its own for the same effect.
-{
-  const raw = (process.env.SUPABASE_SECRET_KEY || '').trim();
-  const looksLikeJwtSecret = raw && !raw.startsWith('sb_') && !raw.startsWith('eyJ');
-  const jwtSecret = process.env.SUPABASE_JWT_SECRET || (looksLikeJwtSecret ? raw : '');
-  if (jwtSecret && (!raw || looksLikeJwtSecret)) {
-    const ref = (process.env.SUPABASE_URL || '').match(/https:\/\/([a-z0-9]+)\./)?.[1];
-    process.env.SUPABASE_SECRET_KEY = jwt.sign({ iss: 'supabase', ref, role: 'service_role' }, jwtSecret, { algorithm: 'HS256', expiresIn: '3650d' });
-  }
 }
 
 // Logs only the kind and length of the secret key (never its value), to diagnose a wrong paste.
