@@ -31,6 +31,13 @@ if (!config.adminPassword || !config.jwtSecret) {
   console.warn('[config] ADMIN_PASSWORD or JWT_SECRET is missing. Copy .env.example to .env and set them.');
 }
 
+// Logs only the kind and length of the secret key (never its value), to diagnose a wrong paste.
+{
+  const k = (process.env.SUPABASE_SECRET_KEY || '').trim();
+  const kind = k.startsWith('sb_secret_') ? 'sb_secret' : k.startsWith('sb_publishable_') ? 'sb_publishable (wrong key)' : k.startsWith('eyJ') ? 'legacy JWT' : k ? 'unknown format' : 'missing';
+  console.log(JSON.stringify({ supabaseKey: kind, length: k.length, hasWhitespace: k !== (process.env.SUPABASE_SECRET_KEY || ''), url: process.env.SUPABASE_URL }));
+}
+
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY) {
   console.error('[config] SUPABASE_URL and SUPABASE_SECRET_KEY are required in .env.');
 }
