@@ -1,5 +1,11 @@
 import 'dotenv/config';
 
+// The Vercel–Supabase link may provide the service key as SUPABASE_SERVICE_ROLE_KEY.
+// The Supabase server client reads SUPABASE_SECRET_KEY, so accept either name.
+if (!process.env.SUPABASE_SECRET_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  process.env.SUPABASE_SECRET_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+}
+
 const configuredOrigins = (process.env.CLIENT_ORIGIN || '')
   .split(',')
   .map((origin) => origin.trim())
