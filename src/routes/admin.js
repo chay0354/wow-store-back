@@ -8,6 +8,7 @@ import { normCode, clean } from '../lib/validate.js';
 import { loginLimiter } from '../middleware/limit.js';
 import { asyncRoute } from '../lib/async.js';
 
+import { createAdminClient } from '@supabase/server/core';
 const r = Router();
 const ORDER_STATUSES = ['new', 'processing', 'shipped', 'cancelled'];
 
@@ -36,6 +37,44 @@ const publicCoupon = (coupon, earnings) => {
   return { ...rest, hasPin: !!pinHash, stats: couponStats(coupon.code, earnings) };
 };
 
+r.get('/products', asyncRoute(async (req,res) => {
+  const {data,error}=await createAdminClient().from('products').select('*').order('id');
+  if(error) throw error;
+  res.json({products:data});
+}));
+function productPatch(body) {
+  const patch={};
+  for(const k of ['name','meta','category','shape','color','cap','image']) if(k in body) {
+    if(typeof body[k]!=='string' || body[k].length>2000) throw new Error('Invalid '+k);
+    patch[k]=body[k];
+  }
+  for(const k of ['price','was','stock','low_stock_threshold','unit_cost','popularity']) if(k in body) {
+    const v=body[k];
+    if(v===null && ['stock','was','unit_cost'].includes(k)){patch[k]=null;continue;}
+    if(typeof v!=='number'||!Number.isFinite(v)||v<0||(['stock','low_stock_threshold','popularity'].includes(k)&&!Number.isInteger(v))) throw new Error('Invalid '+k);
+    patch[k]=v;
+  }
+  for(const k of ['active','green','is_new']) if(k in body){if(typeof body[k]!=='boolean')throw new Error('Invalid '+k);patch[k]=body[k];}
+  if('info' in body){if(!Array.isArray(body.info)||!body.info.every(x=>typeof x==='string'))throw new Error('Invalid info');patch.info=body.info;}
+  return patch;
+}
+r.patch('/products/:id',asyncRoute(async(req,res)=>{
+  let patch;try{patch=productPatch(req.body||{});}catch(e){return res.status(400).json({error:e.message});}
+  if(!Object.keys(patch).length)return res.status(400).json({error:'No changes'});
+  const {data,error}=await createAdminClient().from('products').update(patch).eq('id',req.params.id).select('*').maybeSingle();
+  if(error)throw error;
+  if(!data)return res.status(404).json({error:'Product not found'});
+  res.json({product:data});
+}));
+r.post('/products',asyncRoute(async(req,res)=>{
+  let patch;try{patch=productPatch(req.body||{});}catch(e){return res.status(400).json({error:e.message});}
+  const id=req.body?.id;
+  if(!Number.isSafeInteger(id)||id<=0||!['name','category','shape','color','cap'].every(k=>patch[k])||patch.price===undefined)return res.status(400).json({error:'Missing product fields'});
+  const {data,error}=await createAdminClient().from('products').insert({...patch,id,active:patch.active??false}).select('*').single();
+  if(error?.code==='23505')return res.status(409).json({error:'Product already exists'});
+  if(error)throw error;
+  res.status(201).json({product:data});
+}));
 r.get('/summary', asyncRoute(async (req, res) => {
   const { orders, earnings, coupons } = await loadAll();
   const live = orders.filter((o) => o.status !== 'cancelled');
